@@ -115,7 +115,7 @@ function zeigen() {
     const wer = Object.entries(e.betraege).map(([id, cent]) => `${nameVon(id)}: ${euro(cent)}`).sort().join(", ");
     return eintrag(`${datumText(e.datum)}: ${euro(summeEinzahlung(e))}`, wer, "einzahlungen", e);
   }));
-  if (!einzahlungen.length) $("#verlauf").append(el("li", "Noch keine Einzahlungen."));
+  if (!einzahlungen.length) $("#verlauf").append(el("li", "Noch keine Verluste eingetragen."));
 
   const termine = [...daten.termine].sort((a, b) => terminZeit(a) - terminZeit(b));
   $("#terminliste").replaceChildren(...termine.map((t) =>

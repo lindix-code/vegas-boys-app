@@ -40,7 +40,7 @@
       <p class="ziel" id="ziel"></p>
       <p class="leise">Sparziel noch offen</p>
     </div>
-    <button class="haupt" data-dialog="einzahlung">+ Einzahlung eintragen</button>
+    <button class="haupt" data-dialog="einzahlung">+ Verluste eintragen</button>
     <h2>Die Boys</h2>
     <ul class="spieler" id="spieler"></ul>
     <p class="leise mitte" id="startstand"></p>
@@ -48,8 +48,8 @@
   </section>
 
   <section id="kasse" class="seite" hidden>
-    <h2>Alle Einzahlungen</h2>
-    <button class="haupt" data-dialog="einzahlung">+ Einzahlung eintragen</button>
+    <h2>Verluste pro Abend</h2>
+    <button class="haupt" data-dialog="einzahlung">+ Verluste eintragen</button>
     <ul class="liste" id="verlauf"></ul>
   </section>
 
@@ -70,7 +70,8 @@
 
 <dialog id="einzahlung" aria-labelledby="einzahlung-titel">
   <form>
-    <h2 id="einzahlung-titel">Einzahlung eintragen</h2>
+    <h2 id="einzahlung-titel">Verluste eintragen</h2>
+    <p class="leise">Wer hat wie viel verloren? Der Betrag zählt für die Reisekasse. Die App schreibt nur mit, es wird nichts abgebucht.</p>
     <label>Datum <input type="date" name="datum" required></label>
     <div id="betraege"></div>
     <p class="fehler" role="alert"></p>

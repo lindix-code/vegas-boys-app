@@ -13,6 +13,8 @@ Sie läuft auf GitHub Pages. Login und Daten liegen bei Firebase (Projekt `vegas
 
 Dieses Repository ist öffentlich. Keine Passwörter, echten Namen oder Beträge eintragen.
 
+Verlust und Einzahlung sind dasselbe: Was jemand beim Spielen verliert, zählt für die Reisekasse. Im Code heißt das `einzahlungen`. Die App schreibt nur mit, es fließt kein Geld.
+
 ## Jemanden freischalten
 
 1. Firebase-Konsole, Authentication: Nutzer mit E-Mail und Passwort anlegen und die **Nutzer-UID** kopieren.
