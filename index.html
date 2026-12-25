@@ -21,9 +21,18 @@
 </header>
 
 <main>
-  <p class="hinweis">Testversion: Einträge bleiben nur auf diesem Gerät.</p>
+  <p class="hinweis" id="status" role="status">Lädt …</p>
 
-  <section id="start" class="seite">
+  <form id="login" class="seite" hidden>
+    <h2>Anmelden</h2>
+    <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
+    <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required></label>
+    <p class="fehler" role="alert"></p>
+    <button class="haupt">Anmelden</button>
+    <button type="button" class="neben" id="vergessen">Passwort vergessen</button>
+  </form>
+
+  <section id="start" class="seite" hidden>
     <div class="countdown" id="countdown"></div>
     <div class="kasse-karte">
       <h2>Reisekasse</h2>
@@ -32,9 +41,10 @@
       <p class="leise">Sparziel noch offen</p>
     </div>
     <button class="haupt" data-dialog="einzahlung">+ Einzahlung eintragen</button>
-    <h2>Die 6 Boys</h2>
+    <h2>Die Boys</h2>
     <ul class="spieler" id="spieler"></ul>
     <p class="leise mitte" id="startstand"></p>
+    <button class="neben abmelden">Abmelden</button>
   </section>
 
   <section id="kasse" class="seite" hidden>
@@ -48,9 +58,11 @@
     <button class="haupt" data-dialog="termin">+ Termin eintragen</button>
     <ul class="liste" id="terminliste"></ul>
   </section>
+
+  <button class="neben abmelden" id="gesperrt" hidden>Abmelden</button>
 </main>
 
-<nav aria-label="Bereiche">
+<nav hidden aria-label="Bereiche">
   <a href="#start">Start</a>
   <a href="#kasse">Kasse</a>
   <a href="#termine">Termine</a>
@@ -75,6 +87,7 @@
     <label>Datum <input type="date" name="datum" required></label>
     <label>Uhrzeit <input type="time" name="zeit" value="19:00" required></label>
     <label>Ort (optional) <input type="text" name="ort" maxlength="60"></label>
+    <p class="fehler" role="alert"></p>
     <div class="knoepfe">
       <button type="button" class="neben" data-schliessen>Abbrechen</button>
       <button class="haupt">Speichern</button>

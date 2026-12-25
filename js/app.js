@@ -1,8 +1,16 @@
-import { laden, speichern } from "./daten.js";
-import { gesamtstand, inCent, naechsterTermin, summeProSpieler, tageBis, terminZeit } from "./logik.js";
+import {
+  abmelden, anmelden, beiAnmeldung, beobachten, loeschen, neueEinzahlung, neuerTermin, passwortVergessen,
+} from "./daten.js";
+import { gesamtstand, inCent, naechsterTermin, summeEinzahlung, summeVon, tageBis, terminZeit } from "./logik.js";
+
+// Gilt, solange es in der Datenbank kein Dokument einstellungen/kasse gibt.
+const STANDARD = { ziel: "Las Vegas 2027", startstand: 50000 };
 
 const $ = (auswahl) => document.querySelector(auswahl);
-let daten = laden();
+let daten = null;
+
+// Wer nur verwaltet und nicht mitspielt, hat in der Datenbank spieler: false.
+const spieler = () => daten.mitglieder.filter((m) => m.spieler !== false).sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 const euro = (cent) =>
   new Intl.NumberFormat("de-DE", {
@@ -19,27 +27,53 @@ function el(tag, text = "", klasse = "") {
   return e;
 }
 
-function aendern(neu) {
-  const naechste = { ...daten, ...neu };
-  try {
-    speichern(naechste);
-  } catch {
-    alert("Speichern hat nicht geklappt. Ist der private Modus an?");
-    return false;
-  }
-  daten = naechste;
-  zeigen();
-  return true;
+const nameVon = (id) => daten.mitglieder.find((m) => m.id === id)?.name ?? "Unbekannt";
+const vonWem = (e) => {
+  return `Eingetragen von ${nameVon(e.von)} am ${e.erstellt.toDate().toLocaleDateString("de-DE")}`;
+};
+
+function fehlerText(fehler) {
+  return {
+    "auth/invalid-credential": "E-Mail oder Passwort stimmt nicht.",
+    "auth/wrong-password": "E-Mail oder Passwort stimmt nicht.",
+    "auth/user-not-found": "E-Mail oder Passwort stimmt nicht.",
+    "auth/too-many-requests": "Zu viele Versuche. Bitte warte ein paar Minuten.",
+    "auth/network-request-failed": "Keine Verbindung zum Internet.",
+    "permission-denied": "Dafür fehlt dir die Berechtigung.",
+  }[fehler.code] ?? "Das hat nicht geklappt. Bitte versuche es noch einmal.";
 }
 
-function eintrag(titel, text, liste, id) {
+/** Sperrt den Knopf, bis die Aktion fertig ist, damit nichts doppelt gespeichert wird. */
+async function ausfuehren(form, aktion) {
+  const knopf = form.querySelector(".haupt");
+  const meldung = form.querySelector(".fehler");
+  meldung.textContent = "";
+  // Ohne Netz würde Firebase endlos auf die Bestätigung warten.
+  if (!navigator.onLine) {
+    meldung.textContent = "Keine Verbindung zum Internet.";
+    return;
+  }
+  knopf.disabled = true;
+  try {
+    await aktion();
+  } catch (fehler) {
+    console.error(fehler);
+    meldung.textContent = fehlerText(fehler);
+  } finally {
+    knopf.disabled = false;
+  }
+}
+
+function eintrag(titel, text, teil, e) {
   const li = el("li");
   const info = el("div");
-  info.append(el("strong", titel), el("span", text, "leise"));
+  info.append(el("strong", titel), el("span", text, "leise"), el("div", vonWem(e), "leise"));
   const knopf = el("button", "Löschen", "loeschen");
   knopf.setAttribute("aria-label", `${titel} löschen`);
   knopf.onclick = () => {
-    if (confirm(`„${titel}“ wirklich löschen?`)) aendern({ [liste]: daten[liste].filter((e) => e.id !== id) });
+    if (confirm(`„${titel}“ wirklich löschen?`)) {
+      loeschen(teil, e.id).catch((fehler) => alert(fehlerText(fehler)));
+    }
   };
   li.append(info, knopf);
   return li;
@@ -65,32 +99,32 @@ function zeigeCountdown() {
 
 function zeigen() {
   zeigeCountdown();
-  $("#gesamt").textContent = euro(gesamtstand(daten));
-  $("#ziel").textContent = `Ziel: ${daten.ziel}`;
-  $("#startstand").textContent = `Startstand ${euro(daten.startstand)} zählt zur gemeinsamen Kasse`;
+  const { startstand, ziel } = { ...STANDARD, ...daten.einstellungen.find((e) => e.id === "kasse") };
+  $("#gesamt").textContent = euro(gesamtstand(startstand, daten.einzahlungen));
+  $("#ziel").textContent = `Ziel: ${ziel}`;
+  $("#startstand").textContent = `Startstand ${euro(startstand)} zählt zur gemeinsamen Kasse`;
 
-  const summen = summeProSpieler(daten);
-  $("#spieler").replaceChildren(...daten.spieler.map((name, i) => {
-    const li = el("li", name);
-    li.append(el("strong", euro(summen[i])));
+  $("#spieler").replaceChildren(...spieler().map((s) => {
+    const li = el("li", s.name);
+    li.append(el("strong", euro(summeVon(s.id, daten.einzahlungen))));
     return li;
   }));
 
-  const einzahlungen = [...daten.einzahlungen].sort((a, b) => b.datum.localeCompare(a.datum));
+  const einzahlungen = [...daten.einzahlungen].sort((a, b) => b.datum.localeCompare(a.datum) || b.erstellt.toMillis() - a.erstellt.toMillis());
   $("#verlauf").replaceChildren(...einzahlungen.map((e) => {
-    const wer = daten.spieler.flatMap((name, i) => (e.betraege[i] ? `${name}: ${euro(e.betraege[i])}` : [])).join(", ");
-    const summe = e.betraege.reduce((a, b) => a + b, 0);
-    return eintrag(`${datumText(e.datum)}: ${euro(summe)}`, wer, "einzahlungen", e.id);
+    const wer = Object.entries(e.betraege).map(([id, cent]) => `${nameVon(id)}: ${euro(cent)}`).sort().join(", ");
+    return eintrag(`${datumText(e.datum)}: ${euro(summeEinzahlung(e))}`, wer, "einzahlungen", e);
   }));
   if (!einzahlungen.length) $("#verlauf").append(el("li", "Noch keine Einzahlungen."));
 
   const termine = [...daten.termine].sort((a, b) => terminZeit(a) - terminZeit(b));
   $("#terminliste").replaceChildren(...termine.map((t) =>
-    eintrag(`${datumText(t.datum)}, ${t.zeit} Uhr`, t.ort, "termine", t.id)));
+    eintrag(`${datumText(t.datum)}, ${t.zeit} Uhr`, t.ort, "termine", t)));
   if (!termine.length) $("#terminliste").append(el("li", "Noch keine Termine."));
 }
 
 function zeigeSeite() {
+  if (!daten) return;
   const aktiv = ["kasse", "termine"].find((id) => location.hash === `#${id}`) ?? "start";
   for (const seite of document.querySelectorAll(".seite")) seite.hidden = seite.id !== aktiv;
   for (const link of document.querySelectorAll("nav a")) {
@@ -109,13 +143,13 @@ for (const knopf of document.querySelectorAll("[data-dialog]")) {
   knopf.onclick = () => {
     const dialog = $(`#${knopf.dataset.dialog}`);
     dialog.querySelector("form").reset();
+    dialog.querySelector(".fehler").textContent = "";
     if (dialog.id === "einzahlung") {
       dialog.querySelector("[name=datum]").value = heute();
-      dialog.querySelector(".fehler").textContent = "";
-      $("#betraege").replaceChildren(...daten.spieler.map((name) => {
-        const label = el("label", name);
+      $("#betraege").replaceChildren(...spieler().map((s) => {
+        const label = el("label", s.name);
         const feld = el("input");
-        Object.assign(feld, { name: "betrag", inputMode: "decimal", placeholder: "0 €", autocomplete: "off" });
+        Object.assign(feld, { name: s.id, inputMode: "decimal", placeholder: "0 €", autocomplete: "off" });
         label.append(feld);
         return label;
       }));
@@ -129,25 +163,85 @@ for (const knopf of document.querySelectorAll("[data-schliessen]")) {
 
 $("#einzahlung form").onsubmit = (ereignis) => {
   ereignis.preventDefault();
-  const form = new FormData(ereignis.target);
-  const betraege = form.getAll("betrag").map(inCent);
-  const fehler = betraege.includes(null) ? "Bitte Beträge wie 20 oder 12,50 eingeben."
-    : betraege.every((b) => b === 0) ? "Bitte mindestens einen Betrag eintragen." : "";
-  $("#einzahlung .fehler").textContent = fehler;
-  if (fehler) return;
-  const neu = { id: crypto.randomUUID(), datum: form.get("datum"), betraege };
-  if (aendern({ einzahlungen: [...daten.einzahlungen, neu] })) $("#einzahlung").close();
+  const form = ereignis.target;
+  const { datum, ...felder } = Object.fromEntries(new FormData(form));
+  const alle = Object.entries(felder).map(([id, text]) => [id, inCent(text)]);
+  const betraege = Object.fromEntries(alle.filter(([, cent]) => cent !== 0));
+  const fehler = alle.some(([, cent]) => cent === null) ? "Bitte Beträge wie 20 oder 12,50 eingeben."
+    : Object.keys(betraege).length === 0 ? "Bitte mindestens einen Betrag eintragen." : "";
+  if (fehler) {
+    form.querySelector(".fehler").textContent = fehler;
+    return;
+  }
+  ausfuehren(form, async () => {
+    await neueEinzahlung(datum, betraege);
+    $("#einzahlung").close();
+  });
 };
 
 $("#termin form").onsubmit = (ereignis) => {
   ereignis.preventDefault();
-  const form = new FormData(ereignis.target);
-  const neu = { id: crypto.randomUUID(), datum: form.get("datum"), zeit: form.get("zeit"), ort: form.get("ort").trim() };
-  if (aendern({ termine: [...daten.termine, neu] })) $("#termin").close();
+  const form = ereignis.target;
+  const { datum, zeit, ort } = Object.fromEntries(new FormData(form));
+  ausfuehren(form, async () => {
+    await neuerTermin(datum, zeit, ort.trim());
+    $("#termin").close();
+  });
 };
+
+$("#login").onsubmit = (ereignis) => {
+  ereignis.preventDefault();
+  const form = ereignis.target;
+  const { email, passwort } = Object.fromEntries(new FormData(form));
+  ausfuehren(form, () => anmelden(email.trim(), passwort));
+};
+
+$("#vergessen").onclick = () => {
+  const form = $("#login");
+  if (!form.elements.email.reportValidity()) return;
+  ausfuehren(form, async () => {
+    await passwortVergessen(form.elements.email.value.trim());
+    alert("Falls es dieses Konto gibt, kommt gleich eine E-Mail zum Zurücksetzen.");
+  });
+};
+
+for (const knopf of document.querySelectorAll(".abmelden")) knopf.onclick = () => abmelden();
+
+function ausblenden() {
+  daten = null;
+  for (const e of document.querySelectorAll(".seite, nav, #gesperrt")) e.hidden = true;
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+}
+
+let beenden = () => {};
+beiAnmeldung((nutzer) => {
+  beenden();
+  beenden = () => {};
+  ausblenden();
+  $("#login").reset();
+  $("#login").hidden = Boolean(nutzer);
+  $("#status").textContent = nutzer ? "Lädt …" : "";
+  if (!nutzer) return;
+  beenden = beobachten((neu) => {
+    const erstesMal = !daten;
+    // Mitglieder werden von Hand in der Konsole angelegt, da kann der Name fehlen.
+    daten = { ...neu, mitglieder: neu.mitglieder.map((m) => ({ ...m, name: String(m.name ?? "Ohne Namen") })) };
+    zeigen();
+    if (erstesMal) {
+      $("#status").textContent = "";
+      $("nav").hidden = false;
+      zeigeSeite();
+    }
+  }, (fehler) => {
+    console.error(fehler);
+    ausblenden();
+    $("#gesperrt").hidden = false;
+    $("#status").textContent = fehler.code === "permission-denied"
+      ? "Dein Konto ist noch nicht freigeschaltet."
+      : "Die Kasse lässt sich gerade nicht laden. Bitte öffne die App neu.";
+  });
+});
 
 addEventListener("hashchange", zeigeSeite);
 // Beim Zurückkehren in die App den Countdown auffrischen.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) zeigeCountdown(); });
-zeigen();
-zeigeSeite();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && daten) zeigeCountdown(); });

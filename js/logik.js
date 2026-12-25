@@ -6,12 +6,19 @@ export function inCent(text) {
   return treffer ? Number(treffer[1]) * 100 + Number((treffer[2] ?? "").padEnd(2, "0")) : null;
 }
 
-export function summeProSpieler(daten) {
-  return daten.spieler.map((_, i) => daten.einzahlungen.reduce((summe, e) => summe + e.betraege[i], 0));
+const summe = (zahlen) => zahlen.reduce((a, b) => a + b, 0);
+
+/** Beträge sind ganze Cent, damit beim Addieren nichts gerundet wird. */
+export function summeEinzahlung(einzahlung) {
+  return summe(Object.values(einzahlung.betraege));
 }
 
-export function gesamtstand(daten) {
-  return summeProSpieler(daten).reduce((a, b) => a + b, daten.startstand);
+export function summeVon(id, einzahlungen) {
+  return summe(einzahlungen.map((e) => e.betraege[id] ?? 0));
+}
+
+export function gesamtstand(startstand, einzahlungen) {
+  return startstand + summe(einzahlungen.map(summeEinzahlung));
 }
 
 export function terminZeit(termin) {

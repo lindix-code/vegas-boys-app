@@ -27,6 +27,7 @@ button, input { font: inherit; }
 main { padding-top: 14px; }
 .seite { display: flex; flex-direction: column; gap: 14px; }
 .leise, .hinweis { font-size: 14px; color: var(--leise); }
+.hinweis:empty { display: none; }
 .hinweis { text-align: center; margin-bottom: 14px; }
 .mitte { text-align: center; }
 
@@ -63,8 +64,10 @@ dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 dialog::backdrop { background: rgb(0 0 0 / .7); }
 dialog form, #betraege { display: flex; flex-direction: column; gap: 10px; }
 dialog h2 { font-size: 20px; }
-dialog label { display: grid; grid-template-columns: 1fr 1.3fr; align-items: center; gap: 12px; }
-dialog input { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid #8b79a8; border-radius: 12px; background: var(--nacht); color: var(--text); }
+label { display: grid; grid-template-columns: 1fr 1.3fr; align-items: center; gap: 12px; }
+input { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid #8b79a8; border-radius: 12px; background: var(--nacht); color: var(--text); }
 .fehler { color: #ffb3bf; }
 .fehler:empty { display: none; }
 .knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+button:disabled { opacity: .6; cursor: wait; }
+#gesperrt { width: 100%; }
