@@ -32,6 +32,15 @@
     <button type="button" class="neben" id="vergessen">Passwort vergessen</button>
   </form>
 
+  <form id="einladung" class="seite" hidden>
+    <h2 id="einladung-titel"></h2>
+    <p class="leise">Lege hier dein Konto an. Danach meldest du dich immer mit dieser E-Mail und diesem Passwort an.</p>
+    <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
+    <label>Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" placeholder="mind. 8 Zeichen" required></label>
+    <p class="fehler" role="alert"></p>
+    <button class="haupt">Konto anlegen</button>
+  </form>
+
   <section id="start" class="seite" hidden>
     <div class="countdown" id="countdown"></div>
     <div class="kasse-karte">
@@ -59,6 +68,17 @@
     <ul class="liste" id="terminliste"></ul>
   </section>
 
+  <section id="admin" class="seite" hidden>
+    <h2>Mitspieler und Zugänge</h2>
+    <p class="leise">Diesen Bereich siehst nur du. Jeder Link gilt für eine Person und nur einmal.</p>
+    <ul class="liste" id="zugaenge"></ul>
+    <form id="neue-spieler">
+      <label>Neue Mitspieler <input type="text" name="namen" placeholder="Namen, mit Komma getrennt" autocomplete="off" required></label>
+      <p class="fehler" role="alert"></p>
+      <button class="haupt">Hinzufügen</button>
+    </form>
+  </section>
+
   <button class="neben abmelden" id="gesperrt" hidden>Abmelden</button>
 </main>
 
@@ -66,6 +86,7 @@
   <a href="#start">Start</a>
   <a href="#kasse">Kasse</a>
   <a href="#termine">Termine</a>
+  <a href="#admin" hidden>Admin</a>
 </nav>
 
 <dialog id="einzahlung" aria-labelledby="einzahlung-titel">

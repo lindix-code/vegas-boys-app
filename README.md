@@ -15,11 +15,18 @@ Dieses Repository ist öffentlich. Keine Passwörter, echten Namen oder Beträge
 
 Verlust und Einzahlung sind dasselbe: Was jemand beim Spielen verliert, zählt für die Reisekasse. Im Code heißt das `einzahlungen`. Die App schreibt nur mit, es fließt kein Geld.
 
-## Jemanden freischalten
+## Mitspieler einladen
 
-1. Firebase-Konsole, Authentication: Nutzer mit E-Mail und Passwort anlegen und die **Nutzer-UID** kopieren.
-2. Firestore, Sammlung `mitglieder`: Dokument anlegen. Die Dokument-ID ist die Nutzer-UID, dazu das Feld `name` (string).
-3. Wer nicht mitspielt, bekommt zusätzlich `spieler` (boolean) mit dem Wert `false`.
+Der Admin legt Mitspieler in der App im Bereich **Admin** an und schickt jedem seinen Einladungslink. Damit legt die Person ihr eigenes Konto an. Jeder Link gilt nur einmal.
+
+## Admin einrichten
+
+1. Firebase-Konsole, Authentication: Nutzer anlegen und die **Nutzer-UID** kopieren.
+2. Firestore, Sammlung `mitglieder`: Dokument mit der Nutzer-UID als ID und dem Feld `spieler` (boolean) mit dem Wert `false`.
+
+Der Admin erscheint in der App nicht als Mitspieler und nicht mit Namen.
+
+## Startstand und Ziel
 
 Startstand und Ziel ändert man im Dokument `einstellungen/kasse` mit den Feldern `startstand` (number, in Cent) und `ziel` (string).
 

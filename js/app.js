@@ -1,5 +1,6 @@
 import {
-  abmelden, anmelden, beiAnmeldung, beobachten, loeschen, neueEinzahlung, neuerTermin, passwortVergessen,
+  abmelden, anmelden, beiAnmeldung, beobachten, einladungAnnehmen, einladungLesen, loeschen, neueEinladung,
+  neueEinzahlung, neuerSpieler, neuerTermin, passwortVergessen,
 } from "./daten.js";
 import { gesamtstand, inCent, naechsterTermin, summeEinzahlung, summeVon, tageBis, terminZeit } from "./logik.js";
 
@@ -9,8 +10,8 @@ const STANDARD = { ziel: "Las Vegas 2027", startstand: 50000 };
 const $ = (auswahl) => document.querySelector(auswahl);
 let daten = null;
 
-// Wer nur verwaltet und nicht mitspielt, hat in der Datenbank spieler: false.
-const spieler = () => daten.mitglieder.filter((m) => m.spieler !== false).sort((a, b) => a.name.localeCompare(b.name, "de"));
+const spieler = () => [...daten.spieler].sort((a, b) => a.name.localeCompare(b.name, "de"));
+const nameVon = (id) => daten.spieler.find((s) => s.id === id)?.name;
 
 const euro = (cent) =>
   new Intl.NumberFormat("de-DE", {
@@ -27,10 +28,11 @@ function el(tag, text = "", klasse = "") {
   return e;
 }
 
-const nameVon = (id) => daten.mitglieder.find((m) => m.id === id)?.name ?? "Unbekannt";
-const vonWem = (e) => {
-  return `Eingetragen von ${nameVon(e.von)} am ${e.erstellt.toDate().toLocaleDateString("de-DE")}`;
-};
+// Der Admin ist kein Spieler und wird deshalb nirgends mit Namen genannt.
+function vonWem(e) {
+  const wer = nameVon(daten.mitglieder.find((m) => m.id === e.von)?.spieler);
+  return `Eingetragen ${wer ? `von ${wer} ` : ""}am ${e.erstellt.toDate().toLocaleDateString("de-DE")}`;
+}
 
 function fehlerText(fehler) {
   return {
@@ -39,6 +41,10 @@ function fehlerText(fehler) {
     "auth/user-not-found": "E-Mail oder Passwort stimmt nicht.",
     "auth/too-many-requests": "Zu viele Versuche. Bitte warte ein paar Minuten.",
     "auth/network-request-failed": "Keine Verbindung zum Internet.",
+    "auth/email-already-in-use": "Für diese E-Mail gibt es schon ein Konto.",
+    "auth/weak-password": "Bitte wähle ein längeres Passwort.",
+    "auth/invalid-email": "Diese E-Mail-Adresse ist ungültig.",
+    "einladung-verbraucht": "Diese Einladung wurde schon benutzt.",
     "permission-denied": "Dafür fehlt dir die Berechtigung.",
   }[fehler.code] ?? "Das hat nicht geklappt. Bitte versuche es noch einmal.";
 }
@@ -109,10 +115,12 @@ function zeigen() {
     li.append(el("strong", euro(summeVon(s.id, daten.einzahlungen))));
     return li;
   }));
+  for (const knopf of document.querySelectorAll("[data-dialog=einzahlung]")) knopf.hidden = !daten.spieler.length;
+  if (!daten.spieler.length) $("#spieler").append(el("li", "Noch keine"));
 
   const einzahlungen = [...daten.einzahlungen].sort((a, b) => b.datum.localeCompare(a.datum) || b.erstellt.toMillis() - a.erstellt.toMillis());
   $("#verlauf").replaceChildren(...einzahlungen.map((e) => {
-    const wer = Object.entries(e.betraege).map(([id, cent]) => `${nameVon(id)}: ${euro(cent)}`).sort().join(", ");
+    const wer = Object.entries(e.betraege).map(([id, cent]) => `${nameVon(id) ?? "Unbekannt"}: ${euro(cent)}`).sort().join(", ");
     return eintrag(`${datumText(e.datum)}: ${euro(summeEinzahlung(e))}`, wer, "einzahlungen", e);
   }));
   if (!einzahlungen.length) $("#verlauf").append(el("li", "Noch keine Verluste eingetragen."));
@@ -121,11 +129,61 @@ function zeigen() {
   $("#terminliste").replaceChildren(...termine.map((t) =>
     eintrag(`${datumText(t.datum)}, ${t.zeit} Uhr`, t.ort, "termine", t)));
   if (!termine.length) $("#terminliste").append(el("li", "Noch keine Termine."));
+
+  $("nav a[href='#admin']").hidden = !daten.admin;
+  if (daten.admin) $("#zugaenge").replaceChildren(...spieler().map(zugang));
+}
+
+function zugang(s) {
+  const konto = daten.mitglieder.find((m) => m.spieler === s.id);
+  const einladung = daten.einladungen.find((e) => e.spieler === s.id);
+  const li = el("li");
+  const info = el("div");
+  info.append(el("strong", s.name), el("span", konto ? "Hat Zugang" : einladung ? "Link erstellt, noch nicht benutzt" : "Noch nicht eingeladen", "leise"));
+  const reihe = el("div", "", "knopfreihe");
+  const knopf = (text, aktion) => {
+    const k = el("button", text, "loeschen");
+    k.setAttribute("aria-label", `${text}: ${s.name}`);
+    k.onclick = () => aktion().catch((fehler) => alert(fehlerText(fehler)));
+    reihe.append(k);
+  };
+  if (konto) {
+    knopf("Zugang entziehen", async () => {
+      if (confirm(`${s.name} den Zugang entziehen? Die Beträge bleiben erhalten.`)) await loeschen("mitglieder", konto.id);
+    });
+  } else {
+    knopf(einladung ? "Link teilen" : "Einladen", async () => {
+      const code = einladung?.id ?? await neueEinladung(s);
+      await teilen(s.name, `${location.origin}${location.pathname}#einladung=${code}`);
+    });
+    if (einladung) knopf("Link löschen", () => loeschen("einladungen", einladung.id));
+    else if (!daten.einzahlungen.some((e) => e.betraege[s.id])) {
+      knopf("Entfernen", async () => {
+        if (confirm(`${s.name} wirklich entfernen?`)) await loeschen("spieler", s.id);
+      });
+    }
+  }
+  li.append(info, reihe);
+  return li;
+}
+
+async function teilen(name, url) {
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ title: "Vegas Boys", text: `Hallo ${name}, hier ist dein Zugang zur Vegas-Boys-App:`, url });
+      return;
+    } catch (fehler) {
+      if (fehler.name === "AbortError") return;
+    }
+  }
+  // Auch zum Kopieren von Hand, falls der Browser die Zwischenablage sperrt.
+  await navigator.clipboard?.writeText(url).catch(() => {});
+  prompt(`Link für ${name}. Er ist kopiert, du kannst ihn direkt einfügen:`, url);
 }
 
 function zeigeSeite() {
   if (!daten) return;
-  const aktiv = ["kasse", "termine"].find((id) => location.hash === `#${id}`) ?? "start";
+  const aktiv = ["kasse", "termine", ...(daten.admin ? ["admin"] : [])].find((id) => location.hash === `#${id}`) ?? "start";
   for (const seite of document.querySelectorAll(".seite")) seite.hidden = seite.id !== aktiv;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === `#${aktiv}`) link.setAttribute("aria-current", "page");
@@ -205,6 +263,35 @@ $("#vergessen").onclick = () => {
   });
 };
 
+$("#neue-spieler").onsubmit = (ereignis) => {
+  ereignis.preventDefault();
+  const form = ereignis.target;
+  const namen = form.elements.namen.value.split(",").map((n) => n.trim()).filter(Boolean);
+  const vergeben = daten.spieler.map((s) => s.name);
+  ausfuehren(form, async () => {
+    await Promise.all([...new Set(namen)].filter((n) => !vergeben.includes(n)).map(neuerSpieler));
+    form.reset();
+  });
+};
+
+let beitritt = false;
+$("#einladung").onsubmit = (ereignis) => {
+  ereignis.preventDefault();
+  const form = ereignis.target;
+  const { email, passwort } = Object.fromEntries(new FormData(form));
+  ausfuehren(form, async () => {
+    beitritt = true;
+    try {
+      await einladungAnnehmen(einladungsCode(), email.trim(), passwort);
+    } finally {
+      beitritt = false;
+    }
+    history.replaceState(null, "", "#start");
+    form.reset();
+    starten(true);
+  });
+};
+
 for (const knopf of document.querySelectorAll(".abmelden")) knopf.onclick = () => abmelden();
 
 function ausblenden() {
@@ -213,19 +300,39 @@ function ausblenden() {
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
 }
 
+const einladungsCode = () => /^#einladung=([\w-]+)$/.exec(location.hash)?.[1];
+
+/** Zeigt das Formular zur Einladung im Link. Ohne gültige Einladung erscheint die Ersatzseite. */
+async function zeigeEinladung(ersatz) {
+  const code = einladungsCode();
+  const einladung = code && await einladungLesen(code).catch(console.error);
+  if (einladung) {
+    $("#einladung-titel").textContent = `Hallo ${einladung.name}, willkommen bei den Vegas Boys!`;
+    $("#status").textContent = "";
+    $("#einladung").hidden = false;
+  } else {
+    ersatz();
+    if (code) $("#status").textContent = "Dieser Einladungslink gilt nicht mehr. Hast du schon ein Konto, melde dich einfach an.";
+  }
+}
+
 let beenden = () => {};
-beiAnmeldung((nutzer) => {
+function starten(angemeldet) {
   beenden();
   beenden = () => {};
   ausblenden();
   $("#login").reset();
-  $("#login").hidden = Boolean(nutzer);
-  $("#status").textContent = nutzer ? "Lädt …" : "";
-  if (!nutzer) return;
+  $("#status").textContent = "Lädt …";
+  if (!angemeldet) {
+    zeigeEinladung(() => {
+      $("#login").hidden = false;
+      $("#status").textContent = "";
+    });
+    return;
+  }
   beenden = beobachten((neu) => {
     const erstesMal = !daten;
-    // Mitglieder werden von Hand in der Konsole angelegt, da kann der Name fehlen.
-    daten = { ...neu, mitglieder: neu.mitglieder.map((m) => ({ ...m, name: String(m.name ?? "Ohne Namen") })) };
+    daten = neu;
     zeigen();
     if (erstesMal) {
       $("#status").textContent = "";
@@ -234,13 +341,18 @@ beiAnmeldung((nutzer) => {
     }
   }, (fehler) => {
     console.error(fehler);
+    beenden();
     ausblenden();
-    $("#gesperrt").hidden = false;
-    $("#status").textContent = fehler.code === "permission-denied"
-      ? "Dein Konto ist noch nicht freigeschaltet."
-      : "Die Kasse lässt sich gerade nicht laden. Bitte öffne die App neu.";
+    zeigeEinladung(() => {
+      $("#gesperrt").hidden = false;
+      $("#status").textContent = fehler.code === "permission-denied"
+        ? "Dein Konto ist nicht freigeschaltet."
+        : "Die Kasse lässt sich gerade nicht laden. Bitte öffne die App neu.";
+    });
   });
-});
+}
+// Während eine Einladung angenommen wird, fehlt dem neuen Konto noch die Berechtigung.
+beiAnmeldung((nutzer) => { if (!beitritt) starten(Boolean(nutzer)); });
 
 addEventListener("hashchange", zeigeSeite);
 // Beim Zurückkehren in die App den Countdown auffrischen.
