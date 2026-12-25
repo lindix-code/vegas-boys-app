@@ -1,0 +1,70 @@
+@font-face { font-family: Limelight; src: url(fonts/limelight.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url(fonts/dm-sans.woff2) format("woff2"); font-weight: 100 1000; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --nacht: #17101f; --flaeche: #221830; --kachel: #2c2140; --linie: #3d2f55;
+  --gold: #ffd36b; --rot: #a3213a; --text: #fff6e5; --leise: #d9cce8;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--nacht); color: var(--text);
+  font: 16px/1.4 "DM Sans", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+h2 { font-size: 16px; }
+button, input { font: inherit; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+.kopf, main { max-width: 480px; margin: 0 auto; padding: 22px 20px 0; }
+.kopf { text-align: center; }
+.kopf h1, .betrag, .tage { font-family: Limelight, serif; font-weight: 400; line-height: 1.1; }
+.kopf h1 { font-size: 40px; color: var(--gold); }
+.lichter { width: 220px; height: 8px; margin: 8px auto 0; background: radial-gradient(circle, var(--gold) 3px, transparent 3.5px) 0 0 / 27.5px 8px; }
+main { padding-top: 14px; }
+.seite { display: flex; flex-direction: column; gap: 14px; }
+.leise, .hinweis { font-size: 14px; color: var(--leise); }
+.hinweis { text-align: center; margin-bottom: 14px; }
+.mitte { text-align: center; }
+
+.countdown { background: var(--rot); border-radius: 20px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.countdown strong { display: block; font-size: 18px; }
+.countdown span { font-size: 14px; overflow-wrap: anywhere; }
+.zahl { text-align: center; font-weight: 700; }
+.countdown .tage { display: block; font-size: 46px; overflow-wrap: normal; }
+
+.kasse-karte { border: 2px solid var(--gold); border-radius: 24px; padding: 18px; background: var(--flaeche); text-align: center; }
+.kasse-karte h2 { color: var(--leise); }
+.betrag { font-size: clamp(38px, 14vw, 60px); color: var(--gold); }
+.ziel { font-size: 18px; font-weight: 700; }
+
+.haupt, .neben { min-height: 54px; padding: 0 20px; border-radius: 27px; font-weight: 700; cursor: pointer; }
+.haupt { border: 0; background: var(--gold); color: var(--nacht); }
+.neben { border: 2px solid var(--linie); background: none; color: var(--text); }
+
+.spieler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.spieler li { background: var(--kachel); border-radius: 14px; padding: 10px 6px; text-align: center; font-size: 14px; color: var(--leise); }
+.spieler strong { display: block; font-size: 17px; color: var(--text); overflow-wrap: anywhere; }
+
+.liste { display: flex; flex-direction: column; gap: 10px; }
+.liste li { background: var(--kachel); border-radius: 14px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.liste div { min-width: 0; overflow-wrap: anywhere; }
+.liste strong { display: block; }
+.loeschen { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--gold); cursor: pointer; }
+
+nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--nacht); border-top: 1px solid var(--linie); padding: 8px 0 calc(12px + env(safe-area-inset-bottom)); }
+nav a { flex: 0 1 160px; min-height: 48px; display: grid; place-items: center; color: var(--leise); text-decoration: none; }
+nav a[aria-current] { color: var(--gold); font-weight: 700; }
+
+dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 2px solid var(--gold); border-radius: 24px; background: var(--flaeche); color: var(--text); padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .7); }
+dialog form, #betraege { display: flex; flex-direction: column; gap: 10px; }
+dialog h2 { font-size: 20px; }
+dialog label { display: grid; grid-template-columns: 1fr 1.3fr; align-items: center; gap: 12px; }
+dialog input { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid #8b79a8; border-radius: 12px; background: var(--nacht); color: var(--text); }
+.fehler { color: #ffb3bf; }
+.fehler:empty { display: none; }
+.knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
